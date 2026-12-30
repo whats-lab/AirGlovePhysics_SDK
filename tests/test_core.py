@@ -155,6 +155,25 @@ def test_teleop_limits_speed_and_stops_haptics_when_the_glove_is_quiet():
     assert len(source.sent) == count + 1 and source.sent[-1][1] == [0] * 5
 
 
+def test_retargeting_has_its_own_rate():
+    class Counting(FakeRetargeter):
+        calls = 0
+
+        def compute(self, sample):
+            self.calls += sample is not None
+            return super().compute(sample)
+
+    for dt in (0.001, 0.005, 0.01, 1 / 60, 0.05):
+        retargeter, hand = Counting(), FakeHand()
+        teleop = HandTeleop(FakeSource(), retargeter, hand, "right", max_joint_speed=2.0)
+        steps = round(1.0 / dt)
+        for _ in range(steps):
+            teleop.before_step(dt)
+        assert abs(retargeter.calls - min(60, steps)) <= 1
+        # The robot keeps moving in the steps between.
+        assert hand.joints == pytest.approx({"a": 1.0, "b": -1.0})
+
+
 def test_teleop_rejects_a_different_robot():
     hand = FakeHand()
     hand.joint_names = ["a"]

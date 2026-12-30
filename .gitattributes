@@ -1,0 +1,5 @@
+# Left out of `git archive`, which makes the ZIP for partners.
+AGENTS.md export-ignore
+.github export-ignore
+.gitattributes export-ignore
+.gitignore export-ignore

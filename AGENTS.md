@@ -25,6 +25,6 @@ python examples/superdex_hand.py --synthetic --headless --seconds 5
 
 - main에 직접 push하지 않는다. 모든 변경은 PR로 올린다.
 - Spine의 OSC 메시지를 직접 해석하지 않는다. `airgloveclient_sdk`를 쓴다.
-- 로봇 손을 관절 이름만 보고 `MODELS`에 추가하지 않는다. `test_links_match_the_retargeting_model`을 통과해야 한다.
+- 로봇 손을 관절 이름만 보고 `MODELS`에 추가하지 않는다. `test_links_match_the_retargeting_model`을 통과해야 한다. SuperDex에 없는 손은 `bot=None`으로 두면 리타게팅용 URDF를 불러온다.
 - 로봇 손 모델(`.superdex/`)을 커밋하지 않는다. 제조사 라이선스가 따로 있다.
 - 좌표계는 오른손, 미터, X 앞 · Y 왼쪽 · Z 위로 통일한다. 글러브 회전 변환은 `glove_rotation_to_world` 한 곳에만 둔다.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import tempfile
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,6 +11,9 @@ from pathlib import Path
 import numpy as np
 import superdex.physics as sdp
 import superdex.robotics as sdr
+import trimesh
+from py_airglove_sdk.paths import mesh_urdf
+from py_airglove_sdk.retarget import HandRetargeter as _PyRetargeter
 from scipy.spatial.transform import Rotation
 from superdex.physics.paths import resolve_asset
 
@@ -21,7 +25,7 @@ class HandModel:
     """How a SuperDex hand lines up with the retargeting model of the same hand."""
 
     config: str
-    bot: str
+    bot: str | None  # in SuperDex's assets; None: SuperDex has no such hand, load the URDF
     joint: Callable[[str], str]
     finger_tokens: tuple[str, str, str, str, str]
     # First links of the index, middle and little finger. They give the direction of the hand.
@@ -53,12 +57,42 @@ MODELS = {
         finger_tokens=_NAMED,
         knuckles=("index_finger_proximal", "middle_finger_proximal", "pinky_proximal"),
     ),
+    "allegro_v6": HandModel(
+        config="dex:allegro_v6",
+        bot=None,
+        joint=lambda name: name,
+        finger_tokens=tuple(f"_Finger0{i}_" for i in range(1, 6)),
+        knuckles=("Finger02_Link01", "Finger03_Link01", "Finger05_Link01"),
+    ),
 }
+
+
+HULL_EDGE = 0.015  # [m]; at 0.008 a hand takes 6 s to load instead of 2
 
 
 def _plain(name: str) -> str:
     """Drop the numbering some bots put in front: joint_04_thumb_mcp -> thumb_mcp."""
     return re.sub(r"^(joint|link)_\d+_", "", name)
+
+
+def _load_urdf(path: str, folder: str):
+    """Load a hand from the URDF it is retargeted with. ``folder`` must outlive the bot's creation.
+
+    Its collision meshes are raw CAD: open and up to 130,000 triangles. Each link collides as its
+    convex hull instead, and is still drawn with the original mesh.
+    """
+    prefab = sdr.load_bot_prefab_from_urdf_file(path)
+    for link in prefab.links:
+        if not link.shape_file:
+            continue
+        points = trimesh.load(link.shape_file, force="mesh").vertices
+        # A 1 mm grid drops the tiny facets of rounded edges.
+        hull = trimesh.convex.convex_hull(np.unique(np.round(points, 3), axis=0))
+        # Contacts are sampled on the triangles, so large flat faces need splitting.
+        hull = hull.subdivide_to_size(HULL_EDGE)
+        link.shape_file = str(Path(folder) / f"{link.name}.stl")
+        hull.export(link.shape_file)
+    return prefab
 
 
 def _finger_of(link: str, tokens: tuple[str, ...]) -> int | None:
@@ -107,12 +141,18 @@ class SuperDexHand:
         self.side = check_side(side)
         self.scene = scene
         wrist = wrist or Pose()
-        path = self.model.bot.format(side=side)
-        path = resolve_asset(path) if assets is None else Path(assets).resolve() / path
-        if not path.is_file():
-            raise FileNotFoundError(path)
-
-        prefab = sdr.load_bot_prefab_from_file(str(path))
+        retargeter = _PyRetargeter(self.model.config, side=side)
+        hulls = None
+        if self.model.bot is None:
+            path = Path(mesh_urdf(retargeter.engine.urdf_path))  # with meshes, downloaded once
+            hulls = tempfile.TemporaryDirectory()
+            prefab = _load_urdf(str(path), hulls.name)
+        else:
+            path = self.model.bot.format(side=side)
+            path = resolve_asset(path) if assets is None else Path(assets).resolve() / path
+            if not path.is_file():
+                raise FileNotFoundError(path)
+            prefab = sdr.load_bot_prefab_from_file(str(path))
         if prefab.joints[0].type != sdp.ArticulatedJointType.FREE:
             raise ValueError(f"{path.name}: the root joint is not free")
         for link in prefab.links:
@@ -122,6 +162,8 @@ class SuperDexHand:
                   if joint.type == sdp.ArticulatedJointType.REVOLUTE]
 
         self.bot = sdr.create_bot(scene, prefab, context)
+        if hulls is not None:
+            hulls.cleanup()
         self.actor = self.bot.get_articulated_actor()
         self._link_actors = [scene.get_actor(h) for h in self.actor.get_nested_link_actors()]
         dofs = self.actor.get_num_dofs()
@@ -131,7 +173,7 @@ class SuperDexHand:
         self.actor.get_articulated_dof_limits(limits)
         self._limits = np.array([list(limits[i]) for i in range(6, dofs)], dtype=float)
 
-        self._joints = self._name_joints(joints)
+        self._joints = self._name_joints(retargeter.joint_names, joints)
         self.joint_names = list(self._joints)
         self._fingers = [[] for _ in FINGERS]
         for link, actor in zip(prefab.links, self._link_actors, strict=True):
@@ -156,10 +198,7 @@ class SuperDexHand:
                          for finger in self._fingers for actor in finger]
         self.set_target({}, wrist)
 
-    def _name_joints(self, joints: list[str]) -> dict[str, int]:
-        from py_airglove_sdk.retarget import HandRetargeter
-
-        names = HandRetargeter(self.model.config, side=self.side).joint_names
+    def _name_joints(self, names: list[str], joints: list[str]) -> dict[str, int]:
         wanted = [self.model.joint(name) for name in names]
         if sorted(wanted) != sorted(joints):
             raise ValueError(f"joints do not match: {sorted(set(wanted) ^ set(joints))}")

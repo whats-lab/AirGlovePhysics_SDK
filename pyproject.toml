@@ -8,6 +8,7 @@ version = "0.1.0"
 description = "Drive robot hands in physics engines with AirGlove and feed contact forces back as haptics"
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
+license = { file = "LICENSE" }
 authors = [{ name = "WHATs LAB Corp" }]
 classifiers = [
     "Private :: Do Not Upload",
@@ -23,7 +24,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-superdex = ["superdex-robotics==1.2.0"]
+superdex = ["superdex-robotics==1.2.0", "trimesh>=4"]
 viewer = ["superdex-physics-debugger==1.2.0"]
 dev = ["pytest", "ruff"]
 

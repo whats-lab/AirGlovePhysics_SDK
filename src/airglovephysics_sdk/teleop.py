@@ -15,11 +15,16 @@ class HandTeleop:
     ``source`` has ``read(side)`` and ``send_haptics(side, levels)``, like
     :class:`~airglovephysics_sdk.GloveSource`. When the glove goes quiet the robot fingers hold
     their last target and the haptics stop.
+
+    Retargeting is the slowest part, about 3 ms a hand, and the glove has no new data for every
+    physics step. It runs ``retarget_rate`` times per second; the steps between keep moving
+    to its result.
     """
 
     def __init__(self, source, retargeter: HandRetargeter, hand: EngineHand, side: str,
                  wrist: WristFollower | None = None, haptics: HapticMapper | None = None,
-                 max_age: float = 0.2, max_joint_speed: float = 12.0):
+                 max_age: float = 0.2, max_joint_speed: float = 12.0,
+                 retarget_rate: float = 60.0):
         missing = set(retargeter.joint_names) - set(hand.joint_names)
         if missing:
             raise ValueError(f"the robot hand has no joints named {sorted(missing)}")
@@ -31,9 +36,12 @@ class HandTeleop:
         self.haptics = haptics or HapticMapper()
         self.max_age = max_age
         self.max_joint_speed = max_joint_speed
+        self.retarget_period = 1.0 / retarget_rate
         self.tracked = False
         self.joint_target = hand.joint_positions()
         self.levels = [0] * len(FINGERS)
+        self._goal: dict[str, float] | None = None
+        self._until_retarget = 0.0
         self._sent: list[int] | None = None
         self._since_sent = 0.0
         self._dt = 0.0
@@ -48,10 +56,18 @@ class HandTeleop:
             sample = None
         self.tracked = sample is not None
 
-        goal = self.retargeter.compute(sample)
-        if goal is not None:
+        self._until_retarget -= dt
+        if sample is None:
+            if self._goal is not None:
+                self.retargeter.compute(None)
+            self._goal = None
+            self._until_retarget = 0.0
+        elif self._until_retarget <= 1e-9:
+            self._goal = self.retargeter.compute(sample) or self._goal
+            self._until_retarget = max(0.0, self._until_retarget + self.retarget_period)
+        if self._goal is not None:
             limit = self.max_joint_speed * dt
-            for name, angle in goal.items():
+            for name, angle in self._goal.items():
                 now = self.joint_target[name]
                 self.joint_target[name] = now + float(np.clip(angle - now, -limit, limit))
 

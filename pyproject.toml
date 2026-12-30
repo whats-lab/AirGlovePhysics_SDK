@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "airglovephysics_sdk"
+version = "0.1.0"
+description = "Drive robot hands in physics engines with AirGlove and feed contact forces back as haptics"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+authors = [{ name = "WHATs LAB Corp" }]
+classifiers = [
+    "Private :: Do Not Upload",
+    "Programming Language :: Python :: 3",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: Microsoft :: Windows",
+]
+dependencies = [
+    "numpy>=1.26,<2.3",
+    "scipy>=1.11",
+    "airgloveclient_sdk @ git+https://github.com/whats-lab/AirGloveClient_SDK.git@v1.0.0#subdirectory=python",
+    "py_airglove_sdk @ git+https://github.com/whats-lab/Py_AirGlove_SDK.git@v1.0.0",
+]
+
+[project.optional-dependencies]
+superdex = ["superdex-robotics==1.2.0"]
+viewer = ["superdex-physics-debugger==1.2.0"]
+dev = ["pytest", "ruff"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 99
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "N", "B", "UP"]

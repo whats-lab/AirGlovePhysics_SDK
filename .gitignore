@@ -9,3 +9,19 @@ GEMINI.md
 .codex/
 .windsurf/
 .github/copilot-instructions.md
+
+# Python
+.venv/
+.python/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# SuperDex 뷰어 창 배치
+mochi_debugger_imgui.ini
+
+# SuperDex 로봇 모델 (tools/fetch_superdex_assets.py 로 받는다)
+.superdex/

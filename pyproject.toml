@@ -25,8 +25,9 @@ dependencies = [
 
 [project.optional-dependencies]
 superdex = ["superdex-robotics==1.2.0", "trimesh>=4"]
+steamvr = ["openvr==2.18.401"]
 viewer = ["superdex-physics-debugger==1.2.0"]
-dev = ["pytest", "ruff"]
+dev = ["pytest", "ruff", "openvr==2.18.401"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

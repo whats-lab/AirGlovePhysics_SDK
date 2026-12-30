@@ -24,7 +24,7 @@ Python 3.12 또는 3.13과 git이 필요합니다.
 git clone https://github.com/whats-lab/AirGlovePhysics_SDK.git    # ZIP으로 받았다면 생략
 cd AirGlovePhysics_SDK
 python -m venv .venv            # Windows: .venv\Scripts\activate   Linux: source .venv/bin/activate
-pip install -e ".[superdex,viewer]"
+pip install -e ".[superdex,viewer,steamvr]"
 python tools/fetch_superdex_assets.py       # 로봇 손 모델 (기본 dg5f, 전부는 all, allegro_v6는 필요 없음)
 ```
 
@@ -40,6 +40,31 @@ python examples/superdex_hand.py --hand allegro_v6    # 다른 로봇 손 (첫 �
 ```
 
 SuperDex 뷰어는 씬을 멈춘 채로 엽니다. 뷰어의 재생 버튼을 눌러야 손이 움직입니다. 화면 없이 돌리려면 `--headless`를 붙입니다.
+
+## 손목 위치: VIVE 트래커, Quest 컨트롤러
+
+글러브만 쓰면 로봇 손은 제자리에서 회전만 합니다. 손을 뻗어 움직이려면 손목에 트래커나 컨트롤러를 고정하고 SteamVR로 위치를 받습니다. 다른 장비도 SteamVR에 왼손·오른손 컨트롤러로 보이면 쓸 수 있습니다.
+
+> Quest 컨트롤러는 Windows에서 실물로 확인했습니다. VIVE 트래커와 Linux에서의 SteamVR 연결은 아직 실물로 확인하지 않았습니다.
+
+1. SteamVR을 켜고 장비를 연결합니다.
+   - **VIVE 트래커:** SteamVR 설정의 트래커 관리에서 역할을 Held in Hand(왼손/오른손)로 정합니다. 헤드셋 없이 쓰려면 SteamVR 설정을 따로 바꿔야 합니다.
+   - **Quest 컨트롤러:** Steam Link 등으로 Quest를 SteamVR에 연결합니다. 컨트롤러가 카메라에 보여야 하므로 헤드셋을 쓰고 있어야 합니다.
+2. 장비가 보이는지 확인합니다. `hand`에 left/right, `state`에 tracked가 나와야 합니다.
+
+   ```bash
+   python -m airglovephysics_sdk.trackers
+   ```
+
+3. 실행하고, 안내가 나오면 두 손을 어깨너비로 나란히 앞으로 뻗은 채 3초 기다립니다. 이때의 손 위치가 기준이 됩니다. 터미널에서 Enter를 누르면 다시 맞춥니다.
+
+   ```bash
+   python examples/superdex_hand.py --side both --steamvr
+   ```
+
+역할을 정할 수 없으면 2번에서 나온 serial로 직접 고릅니다: `--left-tracker LHR-XXXXXXXX --right-tracker LHR-YYYYYYYY`
+
+정면은 쓰고 있는 헤드셋, 없으면 나란히 뻗은 두 손으로 정합니다. 헤드셋 없이 한 손만 쓰면 SteamVR 룸 설정의 정면을 따릅니다.
 
 ## 내 씬에 넣기
 
@@ -67,7 +92,7 @@ with GloveSource() as glove, HandTeleop(glove, retargeter, hand, "right") as tel
         teleop.after_step()                         # 접촉력 → 글러브 진동
 ```
 
-- **손목 위치:** 글러브는 손목이 어디 있는지 모릅니다. VR 컨트롤러나 트래커의 자세를 `tracker=Pose(position, rotation)`으로 넘깁니다. 단위는 미터, 축은 사용자의 정면이 X, 왼쪽이 Y, 위가 Z입니다. 넘기지 않으면 제자리에서 회전만 합니다.
+- **손목 위치:** VIVE 트래커와 Quest 컨트롤러는 `airglovephysics_sdk.trackers.SteamVRTracker`의 `read(side)` 값을 `tracker`에 넘깁니다. 손을 뻗고 `align()`을 부른 뒤 `teleop.reset()`을 부르면 기준이 맞춰집니다. 모션캡처 같은 다른 장비는 직접 `Pose(position, rotation)`을 만들어 넘깁니다. 단위는 미터, 축은 사용자의 정면이 X, 왼쪽이 Y, 위가 Z입니다. 넘기지 않으면 제자리에서 회전만 합니다.
 - **초기화:** 손을 정면으로 뻗고 `teleop.reset()`을 부르면 로봇 손이 시작 위치로 돌아가고 그 순간의 손이 새 기준이 됩니다.
 - **클러치:** `teleop.wrist.engage(False)`로 놓고 `engage()`로 다시 잡습니다. 손목 위치는 튀지 않고 이어집니다.
 - **신호 끊김:** 글러브가 0.2초 넘게 조용하면 손가락은 마지막 자세를 유지하고 진동은 꺼집니다.
@@ -91,6 +116,7 @@ with GloveSource() as glove, HandTeleop(glove, retargeter, hand, "right") as tel
 
 함께 쓰는 다른 저작물:
 
+- [pyopenvr](https://github.com/cmbruns/pyopenvr)(SteamVR 연결)는 BSD 라이선스입니다.
 - AirGlove 통신 라이브러리는 [AirGloveClient_SDK](https://github.com/whats-lab/AirGloveClient_SDK)의 라이선스를 따릅니다.
 - SuperDex 코드는 Apache-2.0입니다. 로봇 손 모델은 제조사마다 라이선스가 다르며 이 저장소에 포함하지 않습니다. 받은 폴더의 `LICENSE`를 확인합니다.
 - DG-5F: The 3D models of the Tesollo hand/gripper are provided by Tesollo, Inc. (https://tesollo.com) and are used with permission.

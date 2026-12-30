@@ -16,7 +16,7 @@ python examples/superdex_hand.py --synthetic --headless --seconds 5
 
 ## 디렉터리 구조
 
-- `src/airglovephysics_sdk/`: 엔진과 무관한 부분. 입력(`sources`), 리타게팅(`retarget`), 손목(`wrist`), 진동(`haptics`), 연결(`teleop`), 엔진이 구현할 인터페이스(`engine`)
+- `src/airglovephysics_sdk/`: 엔진과 무관한 부분. 입력(`sources`), 리타게팅(`retarget`), 손목(`wrist`), SteamVR 트래커(`trackers`), 진동(`haptics`), 연결(`teleop`), 엔진이 구현할 인터페이스(`engine`)
 - `src/airglovephysics_sdk/engines/`: 엔진별 구현. 엔진 패키지는 여기서만 import한다
 - `tools/`: SuperDex 로봇 손 모델 받기
 - `examples/`, `tests/`

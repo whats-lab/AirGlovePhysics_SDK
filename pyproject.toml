@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "airglovephysics_sdk"
-version = "0.1.0"
+version = "1.0.0"
 description = "Drive robot hands in physics engines with AirGlove and feed contact forces back as haptics"
 readme = "README.md"
 requires-python = ">=3.12,<3.14"

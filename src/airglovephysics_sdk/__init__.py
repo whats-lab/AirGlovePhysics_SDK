@@ -6,7 +6,7 @@ from .teleop import HandTeleop
 from .types import FINGERS, HandSample, Pose
 from .wrist import WristFollower
 
-__version__ = "0.1.0"
+__version__ = "1.0.0"
 
 __all__ = [
     "FINGERS",
